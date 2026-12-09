@@ -18,7 +18,7 @@ export function FindingDetail({ scanId, findingId }: { scanId: string; findingId
   return (
     <article className="pt-10">
       <div className="flex items-center justify-between font-mono text-[12px] text-mute">
-        <Link href={`/scan/${scan.id}`} className="hover:text-fg">← Report · {scan.target}</Link>
+        <Link href={`/dashboard/scan/${scan.id}`} className="hover:text-fg">← Report · {scan.target}</Link>
         <span className="tabular">{idx + 1} / {scan.findings.length}</span>
       </div>
 
@@ -76,13 +76,13 @@ export function FindingDetail({ scanId, findingId }: { scanId: string; findingId
 
       <nav className="mt-16 grid gap-px border border-line bg-line sm:grid-cols-2">
         {prev ? (
-          <Link href={`/scan/${scan.id}/finding/${prev.id}`} className="bg-ink p-5 hover:bg-raise">
+          <Link href={`/dashboard/scan/${scan.id}/finding/${prev.id}`} className="bg-ink p-5 hover:bg-raise">
             <Label>← Previous</Label>
             <div className="mt-2 truncate text-[14px]">{prev.title}</div>
           </Link>
         ) : <div className="bg-ink p-5" />}
         {next ? (
-          <Link href={`/scan/${scan.id}/finding/${next.id}`} className="bg-ink p-5 text-right hover:bg-raise">
+          <Link href={`/dashboard/scan/${scan.id}/finding/${next.id}`} className="bg-ink p-5 text-right hover:bg-raise">
             <Label>Next →</Label>
             <div className="mt-2 truncate text-[14px]">{next.title}</div>
           </Link>

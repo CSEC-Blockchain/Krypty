@@ -1,8 +1,9 @@
 {
   "name": "krypty",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
-  "description": "Krypty — automated application-layer security testing for Web3 DApps. Find the cracks before attackers do.",
+  "description": "Krypty \u2014 automated application-layer security testing for Web3 DApps. Find the cracks before attackers do.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

@@ -1,5 +1,4 @@
-import { ScanForm } from "@/components/ScanForm";
-import { RecentScans } from "@/components/RecentScans";
+import Link from "next/link";
 import { Label } from "@/components/ui";
 import { CsecSymbol, KryptyMark, OWNER } from "@/components/brand";
 
@@ -14,7 +13,7 @@ const CHECKS = [
   ["08", "Agent-ready reports", "Export any report as Markdown, or copy it as a prompt for Claude Code, Cursor or Antigravity to start fixing."],
 ] as const;
 
-export default function Dashboard() {
+export default function Home() {
   return (
     <div className="grid-bg -mx-5 px-5 sm:-mx-8 sm:px-8">
       <section className="pt-16 pb-12 sm:pt-24">
@@ -25,13 +24,14 @@ export default function Dashboard() {
           Krypty renders your DApp in an isolated browser, inspects its HTTP surface and served code, and returns an evidence-backed
           report — every finding with its source, confidence and a fix.
         </p>
-        <div className="mt-10 max-w-[860px]">
-          <ScanForm />
+        <div className="mt-10 flex flex-wrap items-center gap-3">
+          <Link href="/dashboard" className="inline-flex h-12 items-center bg-lime px-7 text-[14px] font-semibold text-on-lime transition hover:bg-lime-dim">
+            Start scanning →
+          </Link>
+          <a href="#checks" className="inline-flex h-12 items-center border border-line-strong px-6 text-[14px] text-dim transition hover:border-fg hover:text-fg">
+            What Krypty checks
+          </a>
         </div>
-      </section>
-
-      <section className="pb-12">
-        <RecentScans />
       </section>
 
       <section id="checks" className="scroll-mt-20 pb-8">

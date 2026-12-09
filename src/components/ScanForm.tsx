@@ -27,7 +27,7 @@ export function ScanForm() {
     setBusy(true);
     try {
       const id = await startScan(url);
-      router.push(`/scan/${id}`);
+      router.push(`/dashboard/scan/${id}`);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);

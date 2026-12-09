@@ -28,8 +28,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <KryptyLogo />
             </Link>
             <nav className="flex items-center gap-6 text-[13px] text-dim">
-              <Link href="/" className="hover:text-fg">Dashboard</Link>
-              <a href="#checks" className="hidden hover:text-fg sm:inline">Checks</a>
+              <Link href="/dashboard" className="hover:text-fg">Dashboard</Link>
+              <Link href="/#checks" className="hidden hover:text-fg sm:inline">Checks</Link>
               <span className="hidden h-5 w-px bg-line-strong lg:block" />
               <span className="hidden items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-mute lg:flex" title={OWNER.longName}>
                 by <CsecSymbol size={24} /> CSEC ASTU

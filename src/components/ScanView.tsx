@@ -25,7 +25,7 @@ function TargetHeader({ scan }: { scan: Scan }) {
   return (
     <div className="flex flex-col gap-4 border-b border-line pb-8 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <Link href="/" className="font-mono text-[12px] text-mute hover:text-fg">← Dashboard</Link>
+        <Link href="/dashboard" className="font-mono text-[12px] text-mute hover:text-fg">← Dashboard</Link>
         <h1 className="mt-4 truncate font-mono text-[22px] tracking-tight sm:text-[28px]">{scan.target}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-mute">
           <span className={`flex items-center gap-1.5 font-mono uppercase tracking-wider ${statusColor}`}>
@@ -38,7 +38,7 @@ function TargetHeader({ scan }: { scan: Scan }) {
         </div>
       </div>
       {scan.status === "completed" && (
-        <Link href="/" className="self-start border border-line-strong px-4 py-2 text-[13px] text-dim hover:border-lime/60 hover:text-fg sm:self-auto">
+        <Link href="/dashboard" className="self-start border border-line-strong px-4 py-2 text-[13px] text-dim hover:border-lime/60 hover:text-fg sm:self-auto">
           New scan
         </Link>
       )}
@@ -67,7 +67,7 @@ function Progress({ scan }: { scan: Scan }) {
           <div role="alert" className="mt-6 border-l-2 border-sev-critical bg-sev-critical/5 p-4">
             <div className="text-[14px] font-medium text-sev-critical">The scan did not complete</div>
             <p className="mt-1 font-mono text-[13px] break-words text-dim">{scan.error}</p>
-            <Link href="/" className="mt-4 inline-block text-[13px] text-fg underline decoration-line-strong underline-offset-4 hover:decoration-lime">
+            <Link href="/dashboard" className="mt-4 inline-block text-[13px] text-fg underline decoration-line-strong underline-offset-4 hover:decoration-lime">
               Try another target
             </Link>
           </div>
@@ -285,7 +285,7 @@ function FindingRow({ f, scanId }: { f: Finding; scanId: string }) {
           <div className="min-w-0">
             <Label>Evidence</Label>
             <EvidenceList f={f} max={2} />
-            <Link href={`/scan/${scanId}/finding/${f.id}`} className="mt-3 inline-block font-mono text-[12px] text-lime hover:underline">
+            <Link href={`/dashboard/scan/${scanId}/finding/${f.id}`} className="mt-3 inline-block font-mono text-[12px] text-lime hover:underline">
               Full finding detail →
             </Link>
           </div>
@@ -336,7 +336,7 @@ export function Notice({ title, body }: { title: string; body: string }) {
     <div className="py-24">
       <Label>{title}</Label>
       <p className="mt-3 text-[15px] text-dim">{body}</p>
-      <Link href="/" className="mt-6 inline-block text-[13px] text-lime hover:underline">← Back to dashboard</Link>
+      <Link href="/dashboard" className="mt-6 inline-block text-[13px] text-lime hover:underline">← Back to dashboard</Link>
     </div>
   );
 }

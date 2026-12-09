@@ -61,7 +61,7 @@ export function RecentScans() {
           <ul className="mt-4 divide-y divide-line">
             {scans.slice(0, 12).map((s) => (
               <li key={s.id}>
-                <Link href={`/scan/${s.id}`} className="group grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-4 py-3">
+                <Link href={`/dashboard/scan/${s.id}`} className="group grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-4 py-3">
                   <span className="tabular font-mono text-[22px] font-medium leading-none" style={{ color: s.risk ? riskColor(s.risk.score) : "var(--color-mute)" }}>
                     {s.status === "completed" ? s.risk?.score : s.status === "failed" ? "×" : "··"}
                   </span>

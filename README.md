@@ -22,6 +22,7 @@
   <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white" />
   <img alt="Tests" src="https://img.shields.io/badge/tests-241%20passing-4A7A00" />
   <img alt="Scan mode" src="https://img.shields.io/badge/scans-passive%20only-c6ff3d" />
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue" /></a>
 </p>
 
 ---
@@ -67,6 +68,7 @@ Krypty is built for teams that ship DApps and want a fast, honest pre-launch che
 - [Known limitations](#known-limitations)
 - [Security disclosure](#security-disclosure)
 - [Brand and ownership](#brand-and-ownership)
+- [License](#license)
 
 ---
 
@@ -79,7 +81,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:3000>, enter a DApp URL, confirm you are authorised, and start the scan.
+Open <http://localhost:3000/dashboard>, enter a DApp URL, confirm you are authorised, and start the scan.
 
 ### Try it on the bundled test DApps
 
@@ -98,7 +100,7 @@ KRYPTY_SOURCIFY_URL=http://127.0.0.1:8103 \
 npm run dev
 ```
 
-The dashboard then offers the two test targets. For a terminal-only run, use `npm run demo` with the same variables.
+The dashboard (`/dashboard`) then offers the two test targets. For a terminal-only run, use `npm run demo` with the same variables.
 
 ---
 
@@ -238,7 +240,8 @@ Krypty fetches arbitrary user-supplied URLs, so it is built to never become an S
 
 ```text
 src/
-├─ app/                         Next.js App Router: dashboard, live scan and report, finding detail, API routes
+├─ app/                         Next.js App Router: landing page (/), dashboard (/dashboard), live scan and report
+│                               (/dashboard/scan/{id}), finding detail, API routes
 ├─ components/                  UI: report view, export bar, agent icons, Web3 sections, brand, theme toggle
 └─ lib/
    ├─ client/scan-client.ts     NDJSON stream client and browser-side report history
@@ -389,4 +392,10 @@ Krypty is built, owned and maintained by the **CSEC ASTU Blockchain Team**.
   - Genesis Orange appears only inside the team's symbol.
 - **Third-party marks:** the Claude Code, Cursor and Antigravity icons belong to their owners. They only label the export buttons and imply no endorsement.
 
-© 2026 CSEC ASTU Blockchain Team. All rights reserved. No open-source licence has been published for this repository.
+---
+
+## License
+
+Krypty is released under the [MIT License](LICENSE). © 2026 CSEC ASTU Blockchain Team.
+
+The MIT License covers Krypty's code. It does not grant rights to the Krypty or CSEC ASTU Blockchain names and marks, or to the third-party icons, which remain with their owners.

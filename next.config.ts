@@ -13,6 +13,10 @@ const nextConfig: NextConfig = {
   // Ship the packed serverless Chromium with the scan function.
   outputFileTracingIncludes: { "/api/scans": ["./node_modules/@sparticuz/chromium/bin/**"] },
   poweredByHeader: false,
+  async redirects() {
+    // Reports used to live at /scan/…; keep old links working.
+    return [{ source: "/scan/:path*", destination: "/dashboard/scan/:path*", permanent: true }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
