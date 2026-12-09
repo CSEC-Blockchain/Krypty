@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AgentHandoff } from "@/components/AgentHandoff";
 import { Label } from "@/components/ui";
 import { CsecSymbol, KryptyMark, OWNER } from "@/components/brand";
 
@@ -16,21 +17,26 @@ const CHECKS = [
 export default function Home() {
   return (
     <div className="grid-bg -mx-5 px-5 sm:-mx-8 sm:px-8">
-      <section className="pt-16 pb-12 sm:pt-24">
-        <h1 className="max-w-[16ch] text-[44px] font-semibold leading-[1.02] tracking-[-0.035em] sm:text-[68px]">
-          Find the cracks <span className="text-lime">before</span> attackers do.
-        </h1>
-        <p className="mt-6 max-w-[58ch] text-[16px] leading-relaxed text-dim">
-          Krypty renders your DApp in an isolated browser, inspects its HTTP surface and served code, and returns an evidence-backed
-          report — every finding with its source, confidence and a fix.
-        </p>
-        <div className="mt-10 flex flex-wrap items-center gap-3">
-          <Link href="/dashboard" className="inline-flex h-12 items-center bg-lime px-7 text-[14px] font-semibold text-on-lime transition hover:bg-lime-dim">
-            Start scanning →
-          </Link>
-          <a href="#checks" className="inline-flex h-12 items-center border border-line-strong px-6 text-[14px] text-dim transition hover:border-fg hover:text-fg">
-            What Krypty checks
-          </a>
+      <section className="grid items-center gap-12 pt-16 pb-12 sm:pt-24 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div>
+          <h1 className="max-w-[16ch] text-[44px] font-semibold leading-[1.02] tracking-[-0.035em] sm:text-[68px]">
+            Find the cracks <span className="text-lime">before</span> attackers do.
+          </h1>
+          <p className="mt-6 max-w-[58ch] text-[16px] leading-relaxed text-dim">
+            Krypty renders your DApp in an isolated browser, inspects its HTTP surface and served code, and returns an evidence-backed
+            report — every finding with its source, confidence and a fix.
+          </p>
+          <div className="mt-10 flex flex-wrap items-center gap-3">
+            <Link href="/dashboard" className="inline-flex h-12 items-center bg-lime px-7 text-[14px] font-semibold text-on-lime transition hover:bg-lime-dim">
+              Start scanning →
+            </Link>
+            <a href="#checks" className="inline-flex h-12 items-center border border-line-strong px-6 text-[14px] text-dim transition hover:border-fg hover:text-fg">
+              What Krypty checks
+            </a>
+          </div>
+        </div>
+        <div className="hidden sm:block">
+          <AgentHandoff />
         </div>
       </section>
 
