@@ -45,6 +45,4 @@ export function CsecSymbol({ size = 24, className = "" }: { size?: number; class
 export const OWNER = {
   name: "CSEC ASTU Blockchain",
   longName: "CSEC ASTU Blockchain Team",
-  university: "Adama Science and Technology University",
-  place: "Adama, Ethiopia",
 } as const;

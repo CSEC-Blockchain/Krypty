@@ -30,9 +30,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <nav className="flex items-center gap-6 text-[13px] text-dim">
               <Link href="/" className="hover:text-fg">Dashboard</Link>
               <a href="#checks" className="hidden hover:text-fg sm:inline">Checks</a>
-              <span className="hidden items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-mute md:flex">
-                <span className="h-1.5 w-1.5 bg-lime" /> passive mode
-              </span>
               <span className="hidden h-5 w-px bg-line-strong lg:block" />
               <span className="hidden items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-mute lg:flex" title={OWNER.longName}>
                 by <CsecSymbol size={24} /> CSEC ASTU
@@ -49,9 +46,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <div>
                 <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-mute">Built and owned by</div>
                 <div className="mt-1 text-[15px] font-medium tracking-tight">{OWNER.longName}</div>
-                <div className="mt-1 text-[12.5px] text-mute">
-                  {OWNER.university} · {OWNER.place}
-                </div>
               </div>
             </div>
             <div className="flex flex-col gap-1.5 text-[12px] text-mute sm:items-end sm:text-right">

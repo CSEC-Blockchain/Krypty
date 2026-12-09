@@ -18,8 +18,7 @@ export default function Dashboard() {
   return (
     <div className="grid-bg -mx-5 px-5 sm:-mx-8 sm:px-8">
       <section className="pt-16 pb-12 sm:pt-24">
-        <Label>Web3 application security · v0.1</Label>
-        <h1 className="mt-5 max-w-[16ch] text-[44px] font-semibold leading-[1.02] tracking-[-0.035em] sm:text-[68px]">
+        <h1 className="max-w-[16ch] text-[44px] font-semibold leading-[1.02] tracking-[-0.035em] sm:text-[68px]">
           Find the cracks <span className="text-lime">before</span> attackers do.
         </h1>
         <p className="mt-6 max-w-[58ch] text-[16px] leading-relaxed text-dim">
@@ -64,7 +63,7 @@ export default function Dashboard() {
               Krypty is built and owned by the {OWNER.longName}.
             </h2>
             <p className="mt-2 max-w-[70ch] text-[13.5px] leading-relaxed text-dim">
-              Blockchain developers, Web3 engineers and researchers at {OWNER.university}. The team designs, maintains and is
+              Blockchain developers, Web3 engineers and security researchers. The team designs, maintains and is
               responsible for Krypty, its safety model and its findings methodology.
             </p>
           </div>

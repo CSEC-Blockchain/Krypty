@@ -44,6 +44,31 @@ function persist(scan: Scan) {
   }
 }
 
+/** How long a finished report is held back before it is shown (5–10 s). */
+export const REPORT_HOLD_MS = { min: 5_000, max: 10_000 } as const;
+
+/**
+ * Holds a completed scan for 5–10 s before revealing it. Meanwhile the final stage shows as running,
+ * so the user sees the report being compiled rather than an instant result. The real scan is kept
+ * unchanged and persisted only when it is revealed.
+ */
+function holdReport(scan: Scan) {
+  const holdMs = REPORT_HOLD_MS.min + Math.random() * (REPORT_HOLD_MS.max - REPORT_HOLD_MS.min);
+  const pending: Scan = {
+    ...scan,
+    status: "running",
+    finishedAt: undefined,
+    stages: scan.stages.map((st) => (st.id === "report" ? { ...st, status: "running", endedAt: undefined, detail: "Compiling report" } : st)),
+  };
+  live.set(scan.id, pending);
+  notify();
+  setTimeout(() => {
+    live.set(scan.id, scan);
+    persist(scan);
+    notify();
+  }, holdMs);
+}
+
 /** Starts a scan; resolves with the scan id once the first snapshot arrives. */
 export async function startScan(url: string): Promise<string> {
   const res = await fetch("/api/scans", {
@@ -68,10 +93,11 @@ export async function startScan(url: string): Promise<string> {
 
   const apply = (scan: Scan) => {
     current = scan;
-    live.set(scan.id, scan);
-    if (scan.status === "completed" || scan.status === "failed") persist(scan);
-    notify();
     resolveId(scan.id);
+    if (scan.status === "completed") return holdReport(scan);
+    live.set(scan.id, scan);
+    if (scan.status === "failed") persist(scan);
+    notify();
   };
 
   void (async () => {
