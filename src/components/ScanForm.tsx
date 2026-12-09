@@ -54,14 +54,14 @@ export function ScanForm() {
         <button
           type="submit"
           disabled={busy}
-          className="h-14 bg-lime px-7 text-[14px] font-semibold text-black transition hover:bg-[#d4ff66] disabled:cursor-wait disabled:opacity-70"
+          className="h-14 bg-lime px-7 text-[14px] font-semibold text-on-lime transition hover:bg-lime-dim disabled:cursor-wait disabled:opacity-70"
         >
           {busy ? "Starting…" : "Start scan →"}
         </button>
       </div>
       <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-dim select-none">
-          <input type="checkbox" checked={authorized} onChange={(e) => setAuthorized(e.target.checked)} className="h-4 w-4 accent-[#c6ff3d]" />
+          <input type="checkbox" checked={authorized} onChange={(e) => setAuthorized(e.target.checked)} className="h-4 w-4 accent-lime" />
           I own this target or am explicitly authorized to test it.
         </label>
         {fixtures.length > 0 && (

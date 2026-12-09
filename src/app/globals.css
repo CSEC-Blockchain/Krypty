@@ -14,6 +14,7 @@
   --color-mute: #6b6b6b;
   --color-lime: #c6ff3d;
   --color-lime-dim: #9fcc2f;
+  --color-on-lime: #000000;
 
   --color-sev-critical: #ff5a52;
   --color-sev-high: #ff9a4a;
@@ -22,10 +23,64 @@
   --color-sev-info: #7a7a7a;
 }
 
-html {
+:root {
+  --grid-line: rgba(255, 255, 255, 0.025);
+  --csec-dark: inline;
+  --csec-light: none;
   color-scheme: dark;
+}
+/* Light theme: explicit choice, or the system preference when no choice is stored. */
+:root[data-theme="light"] {
+  --color-ink: #fafaf7;
+  --color-panel: #f3f3ef;
+  --color-raise: #ebebe6;
+  --color-line: #e2e2dc;
+  --color-line-strong: #cfcfc8;
+  --color-fg: #0b0b0c;
+  --color-dim: #4a4a50;
+  --color-mute: #76767c;
+  --color-lime: #4a7a00;
+  --color-lime-dim: #3d6400;
+  --color-on-lime: #ffffff;
+  --color-sev-critical: #d92d20;
+  --color-sev-high: #c2570c;
+  --color-sev-medium: #a16207;
+  --color-sev-low: #2f5fd0;
+  --color-sev-info: #6b6b6b;
+  --grid-line: rgba(0, 0, 0, 0.045);
+  --csec-dark: none;
+  --csec-light: inline;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+  --color-ink: #fafaf7;
+  --color-panel: #f3f3ef;
+  --color-raise: #ebebe6;
+  --color-line: #e2e2dc;
+  --color-line-strong: #cfcfc8;
+  --color-fg: #0b0b0c;
+  --color-dim: #4a4a50;
+  --color-mute: #76767c;
+  --color-lime: #4a7a00;
+  --color-lime-dim: #3d6400;
+  --color-on-lime: #ffffff;
+  --color-sev-critical: #d92d20;
+  --color-sev-high: #c2570c;
+  --color-sev-medium: #a16207;
+  --color-sev-low: #2f5fd0;
+  --color-sev-info: #6b6b6b;
+  --grid-line: rgba(0, 0, 0, 0.045);
+  --csec-dark: none;
+  --csec-light: inline;
+  color-scheme: light;
+  }
+}
+html {
   background: var(--color-ink);
 }
+.csec-on-dark { display: var(--csec-dark); }
+.csec-on-light { display: var(--csec-light); }
 body {
   background: var(--color-ink);
   color: var(--color-fg);
@@ -34,11 +89,11 @@ body {
 }
 ::selection {
   background: var(--color-lime);
-  color: #000;
+  color: var(--color-on-lime);
 }
 .grid-bg {
-  background-image: linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-image: linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: 64px 64px;
 }
 .tabular {

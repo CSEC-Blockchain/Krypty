@@ -3,6 +3,7 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import Link from "next/link";
 import { CsecSymbol, KryptyLogo, OWNER } from "@/components/brand";
+import { THEME_INIT_SCRIPT, ThemeToggle } from "@/components/ThemeToggle";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,13 +17,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-screen font-sans">
         <header className="sticky top-0 z-20 border-b border-line bg-ink/85 backdrop-blur">
           <div className="mx-auto flex h-14 max-w-[1200px] items-center justify-between px-5 sm:px-8">
             <Link href="/" className="group flex items-center gap-3">
               <KryptyLogo />
-              <span className="hidden text-[13px] text-mute sm:inline">/ DApp security testing</span>
             </Link>
             <nav className="flex items-center gap-6 text-[13px] text-dim">
               <Link href="/" className="hover:text-fg">Dashboard</Link>
@@ -34,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <span className="hidden items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-mute lg:flex" title={OWNER.longName}>
                 by <CsecSymbol size={24} /> CSEC ASTU
               </span>
+              <ThemeToggle />
             </nav>
           </div>
         </header>

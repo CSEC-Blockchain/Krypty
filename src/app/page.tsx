@@ -53,7 +53,7 @@ export default function Dashboard() {
         <Label>Ownership</Label>
         <div className="mt-5 grid gap-px border border-line bg-line md:grid-cols-[auto_1fr]">
           <div className="flex items-center gap-5 bg-ink p-6 sm:p-8">
-            <KryptyMark size={44} className="text-lime" />
+            <KryptyMark size={40} className="text-fg" />
             <span className="h-10 w-px bg-line-strong" />
             <CsecSymbol size={44} />
           </div>

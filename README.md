@@ -94,9 +94,11 @@ npm run lint && npm run typecheck && npm test && npm run build
 Krypty is built, owned and maintained by the **CSEC ASTU Blockchain Team** at Adama Science and Technology University
 (Adama, Ethiopia). The product carries the team's identity in the site header, the footer and the dashboard's Ownership section.
 
-- **Krypty mark** (`src/components/brand.tsx`, `src/app/icon.svg`, `public/brand/`): a solid block split by one stepped,
-  orthogonal crack, 24 × 24 units with a 2-unit fissure. Electric lime `#C6FF3D` on ink. It is drawn on the same square-block
-  logic as the CSEC ASTU "Block C" so the two marks read as one family.
+- **Krypty mark** (`src/components/brand.tsx`, `src/app/icon.svg`, `public/brand/`): a cracked K on a 24 × 24 grid. It has a
+  7-unit stem in the text colour and an 8-unit chevron in the accent colour, and the chevron's tip stops 2.5 units short of the
+  stem. That gap at the joint is the crack. Wordmark: "krypty" in lowercase Geist Sans semibold.
+- **Light and dark mode**: the site follows the system setting until you pick a theme with the header toggle; the choice is
+  stored in `localStorage` (`krypty:theme`). In light mode the accent darkens to `#4A7A00` so it stays readable on paper.
 - **CSEC ASTU Blockchain symbol**: used as supplied by the team's identity system (v1.1): the dark-ground artwork with a
-  paper `#F7F7F5` C and a Genesis Orange `#F7931A` block, shown at 24 px or larger and never recoloured, rotated or retyped.
+  paper `#F7F7F5` C on dark grounds or an ink `#0B0B0C` C on light grounds, and a Genesis Orange `#F7931A` block, both shown at 24 px or larger and never recoloured, rotated or retyped.
   Krypty's own UI keeps its lime accent; Genesis Orange appears only inside the team's symbol.
