@@ -159,3 +159,13 @@ body {
   .kr-handoff .kr-line, .kr-handoff .kr-glow, .kr-handoff .kr-done { opacity: 1; }
   .kr-handoff .kr-wait, .kr-handoff .kr-packet { opacity: 0; }
 }
+
+/* Hero typography */
+.hero-display { font-family: var(--font-display), var(--font-sans); }
+.hero-accent {
+  font-family: var(--font-accent), Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  padding-right: 0.04em;
+}
