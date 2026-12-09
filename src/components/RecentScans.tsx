@@ -1,28 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import type { ScanSummary, Severity } from "@/lib/scanner/types";
+import { useRecentScans } from "@/lib/client/scan-client";
+import type { Severity } from "@/lib/scanner/types";
 import { SEVERITIES } from "@/lib/scanner/types";
 import { Label, SEV_COLOR, riskColor, timeAgo } from "./ui";
 
 export function RecentScans() {
-  const [scans, setScans] = useState<ScanSummary[] | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    const load = () =>
-      fetch("/api/scans", { cache: "no-store" })
-        .then((r) => r.json())
-        .then((d: { scans: ScanSummary[] }) => alive && setScans(d.scans))
-        .catch(() => alive && setScans([]));
-    void load();
-    const t = setInterval(load, 3000);
-    return () => {
-      alive = false;
-      clearInterval(t);
-    };
-  }, []);
+  const scans = useRecentScans();
 
   const done = (scans ?? []).filter((s) => s.status === "completed");
   const totals = Object.fromEntries(SEVERITIES.map((s) => [s, 0])) as Record<Severity, number>;
@@ -63,7 +48,7 @@ export function RecentScans() {
       <section className="bg-ink p-6">
         <div className="flex items-center justify-between">
           <Label>Recent scans</Label>
-          <span className="font-mono text-[11px] text-mute">in-memory · resets on restart</span>
+          <span className="font-mono text-[11px] text-mute">stored in this browser</span>
         </div>
         {scans === null ? (
           <p className="mt-6 text-[13px] text-mute">Loading…</p>

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useScan, EvidenceList, Notice } from "./ScanView";
+import { EvidenceList, Notice } from "./ScanView";
+import { useScan } from "@/lib/client/scan-client";
 import { CLASSIFICATION_HELP, ClassificationTag, ConfidenceMeter, Label, SeverityBadge } from "./ui";
 
 export function FindingDetail({ scanId, findingId }: { scanId: string; findingId: string }) {

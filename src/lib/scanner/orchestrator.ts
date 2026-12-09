@@ -55,8 +55,8 @@ const STAGES: { id: string; label: string }[] = [
 
 export class ScanRejectedError extends Error {}
 
-/** Validates and enqueues a scan; returns immediately. Throws for unsafe targets or overload. */
-export function startScan(rawUrl: string): Scan {
+/** Validates the target and registers a scan record (does not start it). */
+export function createScan(rawUrl: string): { scan: Scan; url: URL } {
   const url = validateUrl(rawUrl); // syntactic + IP-literal policy; DNS policy enforced at connect time
   if (store.running >= LIMITS.maxConcurrentScans) {
     throw new ScanRejectedError(`Scanner busy: at most ${LIMITS.maxConcurrentScans} concurrent scans. Try again shortly.`);
@@ -72,10 +72,23 @@ export function startScan(rawUrl: string): Scan {
   };
   store.scans.set(scan.id, scan);
   evict();
+  return { scan, url };
+}
+
+/** Runs a created scan to completion, tracking server-wide concurrency. */
+export async function executeScan(scan: Scan, url: URL): Promise<Scan> {
   store.running++;
-  void runScan(scan, url).finally(() => {
+  try {
+    return await runScan(scan, url);
+  } finally {
     store.running--;
-  });
+  }
+}
+
+/** Validates and starts a scan in the background (long-lived servers / CLI). */
+export function startScan(rawUrl: string): Scan {
+  const { scan, url } = createScan(rawUrl);
+  void executeScan(scan, url);
   return scan;
 }
 

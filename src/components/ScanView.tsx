@@ -1,39 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useScan } from "@/lib/client/scan-client";
 import { CHECKS, SEVERITIES, type Finding, type Scan } from "@/lib/scanner/types";
 import { ClassificationTag, ConfidenceMeter, Label, SEV_COLOR, SeverityBadge, riskColor } from "./ui";
-
-export function useScan(id: string) {
-  const [scan, setScan] = useState<Scan | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout>;
-    const load = async () => {
-      try {
-        const res = await fetch(`/api/scans/${id}`, { cache: "no-store" });
-        const data = (await res.json()) as { scan?: Scan; error?: string };
-        if (!alive) return;
-        if (!res.ok || !data.scan) {
-          setError(data.error ?? `Request failed (${res.status})`);
-          return;
-        }
-        setScan(data.scan);
-        if (data.scan.status === "queued" || data.scan.status === "running") timer = setTimeout(load, 600);
-      } catch {
-        if (alive) timer = setTimeout(load, 1500);
-      }
-    };
-    void load();
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-    };
-  }, [id]);
-  return { scan, error };
-}
 
 export function ScanView({ id }: { id: string }) {
   const { scan, error } = useScan(id);

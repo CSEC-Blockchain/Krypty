@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { startScan } from "@/lib/client/scan-client";
 
 export function ScanForm() {
   const router = useRouter();
@@ -25,14 +26,8 @@ export function ScanForm() {
     if (!authorized) return setError("Confirm you are authorized to test this target.");
     setBusy(true);
     try {
-      const res = await fetch("/api/scans", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url, authorized: true }),
-      });
-      const data = (await res.json()) as { id?: string; error?: string };
-      if (!res.ok || !data.id) throw new Error(data.error ?? `Request failed (${res.status})`);
-      router.push(`/scan/${data.id}`);
+      const id = await startScan(url);
+      router.push(`/scan/${id}`);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);

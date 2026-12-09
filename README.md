@@ -65,11 +65,19 @@ fixtures/server.mjs           intentionally vulnerable + clean local DApps (synt
 - Limits: 60 s per scan, 10 s per request, 3 MB per response (decompressed), 40 assets / 12 MB total, 120 browser requests, 6 concurrent requests, 2 concurrent scans, 10 scans/min per client.
 - No transactions, signatures, form submissions or exploit payloads. Cookies are never sent; Set-Cookie values are dropped before storage.
 
+### Deployment (Vercel / serverless)
+
+- `POST /api/scans` runs the scan **inside the request** and streams progress as NDJSON, so it works where background work and
+  in-memory state do not survive a response. Completed reports are kept in the browser's `localStorage`.
+- On Vercel, Chromium comes from `@sparticuz/chromium` (bundled into the scan function). If it cannot launch, the scan falls back to
+  static HTTP analysis and the report says so.
+- Fixture origins are not configured in production, so localhost/private targets are always blocked there.
+
 ### Known limitations
 
 - Fixture targets live on 127.0.0.1, so they are only scannable when `KRYPTY_FIXTURE_ORIGINS` lists their exact origins (ignored when `NODE_ENV=production` unless `KRYPTY_ALLOW_FIXTURES_IN_PRODUCTION=1`). Self-signed TLS is accepted **only** for those origins.
 - Hostname-based blocking cannot know about split-horizon/internal DNS names that resolve to public IPs; the IP check is the authoritative control.
-- In-memory history resets on restart and is per-process (no database by design).
+- History is per-browser (localStorage) plus per-process memory; no database by design. The rate limiter is per-instance.
 - Heuristics can miss obfuscated code and can match unused code paths or bundled libraries — they are labelled accordingly.
 - Static analysis covers served HTML/JS only (no source maps, no authenticated areas, no backend).
 

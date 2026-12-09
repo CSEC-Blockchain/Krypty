@@ -44,33 +44,45 @@ const WALLET_PROBE = `(() => {
 
 let browserPromise: Promise<Browser> | null = null;
 
+const HARDENING_ARGS = [
+  // Fail closed: every request is fulfilled via route interception. Anything that
+  // escapes interception (preconnect, DNS prefetch, etc.) hits a dead proxy.
+  "--proxy-server=http://127.0.0.1:9",
+  "--proxy-bypass-list=<-loopback>",
+  "--dns-prefetch-disable",
+  "--disable-background-networking",
+  "--no-pings",
+  "--disable-sync",
+  "--disable-extensions",
+  "--disable-component-update",
+  "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+  "--webrtc-ip-handling-policy=disable_non_proxied_udp",
+];
+
+const isServerless = () => !!(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+
 async function getBrowser(): Promise<Browser> {
-  if (!browserPromise) {
-    browserPromise = (async () => {
-      const { chromium } = await import("playwright-core");
+  if (browserPromise) {
+    const existing = await browserPromise.catch(() => null);
+    if (existing?.isConnected()) return existing;
+    browserPromise = null;
+  }
+  browserPromise = (async () => {
+    const { chromium } = await import("playwright-core");
+    if (isServerless() && !process.env.KRYPTY_CHROMIUM_PATH) {
+      // Serverless (Vercel/Lambda): use the brotli-packed Chromium build that runs without system libraries.
+      const sparticuz = (await import("@sparticuz/chromium")).default;
       return chromium.launch({
         headless: true,
-        executablePath: process.env.KRYPTY_CHROMIUM_PATH || undefined,
-        args: [
-          // Fail closed: every request is fulfilled via route interception. Anything that
-          // escapes interception (preconnect, DNS prefetch, etc.) hits a dead proxy.
-          "--proxy-server=http://127.0.0.1:9",
-          "--proxy-bypass-list=<-loopback>",
-          "--dns-prefetch-disable",
-          "--disable-background-networking",
-          "--no-pings",
-          "--disable-sync",
-          "--disable-extensions",
-          "--disable-component-update",
-          "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-          "--webrtc-ip-handling-policy=disable_non_proxied_udp",
-        ],
+        executablePath: await sparticuz.executablePath(),
+        args: [...sparticuz.args, ...HARDENING_ARGS],
       });
-    })().catch((e) => {
-      browserPromise = null;
-      throw e;
-    });
-  }
+    }
+    return chromium.launch({ headless: true, executablePath: process.env.KRYPTY_CHROMIUM_PATH || undefined, args: HARDENING_ARGS });
+  })().catch((e) => {
+    browserPromise = null;
+    throw e;
+  });
   return browserPromise;
 }
 

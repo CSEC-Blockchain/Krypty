@@ -9,7 +9,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   // Playwright must not be bundled; it is loaded at runtime on the server only.
-  serverExternalPackages: ["playwright-core"],
+  serverExternalPackages: ["playwright-core", "@sparticuz/chromium"],
+  // Ship the packed serverless Chromium with the scan function.
+  outputFileTracingIncludes: { "/api/scans": ["./node_modules/@sparticuz/chromium/bin/**"] },
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
