@@ -2,11 +2,16 @@ import type { Metadata } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import Link from "next/link";
+import { CsecSymbol, KryptyLogo, OWNER } from "@/components/brand";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Krypty — Find the cracks before attackers do",
-  description: "Automated application-layer security testing for Web3 DApps.",
+  description: "Automated application-layer security testing for Web3 DApps. A CSEC ASTU Blockchain product.",
+  applicationName: "Krypty",
+  authors: [{ name: OWNER.longName }],
+  creator: OWNER.longName,
+  publisher: OWNER.longName,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -16,8 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <header className="sticky top-0 z-20 border-b border-line bg-ink/85 backdrop-blur">
           <div className="mx-auto flex h-14 max-w-[1200px] items-center justify-between px-5 sm:px-8">
             <Link href="/" className="group flex items-center gap-3">
-              <span className="grid h-6 w-6 place-items-center bg-lime font-mono text-[13px] font-bold text-black">K</span>
-              <span className="text-[15px] font-semibold tracking-tight">Krypty</span>
+              <KryptyLogo />
               <span className="hidden text-[13px] text-mute sm:inline">/ DApp security testing</span>
             </Link>
             <nav className="flex items-center gap-6 text-[13px] text-dim">
@@ -26,14 +30,33 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <span className="hidden items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-mute md:flex">
                 <span className="h-1.5 w-1.5 bg-lime" /> passive mode
               </span>
+              <span className="hidden h-5 w-px bg-line-strong lg:block" />
+              <span className="hidden items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-mute lg:flex" title={OWNER.longName}>
+                by <CsecSymbol size={24} /> CSEC ASTU
+              </span>
             </nav>
           </div>
         </header>
         <main className="mx-auto max-w-[1200px] px-5 pb-24 sm:px-8">{children}</main>
         <footer className="border-t border-line">
-          <div className="mx-auto flex max-w-[1200px] flex-col gap-2 px-5 py-6 text-[12px] text-mute sm:flex-row sm:justify-between sm:px-8">
-            <span>Krypty — find the cracks before attackers do.</span>
-            <span>Only scan targets you are authorized to test. Scans are passive and history is kept in memory only.</span>
+          <div className="mx-auto grid max-w-[1200px] gap-8 px-5 py-10 sm:grid-cols-[1fr_auto] sm:items-end sm:px-8">
+            <div className="flex items-start gap-4">
+              <CsecSymbol size={40} className="shrink-0" />
+              <div>
+                <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-mute">Built and owned by</div>
+                <div className="mt-1 text-[15px] font-medium tracking-tight">{OWNER.longName}</div>
+                <div className="mt-1 text-[12.5px] text-mute">
+                  {OWNER.university} · {OWNER.place}
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5 text-[12px] text-mute sm:items-end sm:text-right">
+              <span className="flex items-center gap-2 text-dim">
+                <KryptyLogo className="scale-90" /> <span className="text-mute">— find the cracks before attackers do.</span>
+              </span>
+              <span>Only scan targets you are authorized to test. Scans are passive; history stays in your browser.</span>
+              <span className="font-mono text-[11px]">© {new Date().getFullYear()} {OWNER.name}. Krypty is a product of {OWNER.name}.</span>
+            </div>
           </div>
         </footer>
       </body>

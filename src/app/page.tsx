@@ -1,6 +1,7 @@
 import { ScanForm } from "@/components/ScanForm";
 import { RecentScans } from "@/components/RecentScans";
 import { Label } from "@/components/ui";
+import { CsecSymbol, KryptyMark, OWNER } from "@/components/brand";
 
 const CHECKS = [
   ["01", "Exposed secrets", "High-confidence credential patterns in served HTML and JavaScript — private keys, cloud and API keys. Always redacted."],
@@ -45,6 +46,26 @@ export default function Dashboard() {
               <p className="mt-2 text-[13.5px] leading-relaxed text-dim">{body}</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section id="about" className="scroll-mt-20 pt-8 pb-8">
+        <Label>Ownership</Label>
+        <div className="mt-5 grid gap-px border border-line bg-line md:grid-cols-[auto_1fr]">
+          <div className="flex items-center gap-5 bg-ink p-6 sm:p-8">
+            <KryptyMark size={44} className="text-lime" />
+            <span className="h-10 w-px bg-line-strong" />
+            <CsecSymbol size={44} />
+          </div>
+          <div className="bg-ink p-6 sm:p-8">
+            <h2 className="text-[20px] font-medium tracking-tight">
+              Krypty is built and owned by the {OWNER.longName}.
+            </h2>
+            <p className="mt-2 max-w-[70ch] text-[13.5px] leading-relaxed text-dim">
+              Blockchain developers, Web3 engineers and researchers at {OWNER.university}. The team designs, maintains and is
+              responsible for Krypty, its safety model and its findings methodology.
+            </p>
+          </div>
         </div>
       </section>
     </div>

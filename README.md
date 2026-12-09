@@ -1,6 +1,8 @@
+<img src="public/brand/krypty-icon.svg" width="56" alt="Krypty mark" />
+
 # Krypty
 
-**Find the cracks before attackers do.**
+**Find the cracks before attackers do.** A product of the **CSEC ASTU Blockchain Team**.
 
 Krypty is an automated, *passive* security testing platform for Web3 DApps. Enter a DApp URL; Krypty renders it in an isolated
 Chromium, inspects its HTTP surface and served code, and produces an evidence-backed report: every finding has a severity,
@@ -86,3 +88,15 @@ fixtures/server.mjs           intentionally vulnerable + clean local DApps (synt
 ```bash
 npm run lint && npm run typecheck && npm test && npm run build
 ```
+
+## Brand and ownership
+
+Krypty is built, owned and maintained by the **CSEC ASTU Blockchain Team** at Adama Science and Technology University
+(Adama, Ethiopia). The product carries the team's identity in the site header, the footer and the dashboard's Ownership section.
+
+- **Krypty mark** (`src/components/brand.tsx`, `src/app/icon.svg`, `public/brand/`): a solid block split by one stepped,
+  orthogonal crack, 24 × 24 units with a 2-unit fissure. Electric lime `#C6FF3D` on ink. It is drawn on the same square-block
+  logic as the CSEC ASTU "Block C" so the two marks read as one family.
+- **CSEC ASTU Blockchain symbol**: used as supplied by the team's identity system (v1.1): the dark-ground artwork with a
+  paper `#F7F7F5` C and a Genesis Orange `#F7931A` block, shown at 24 px or larger and never recoloured, rotated or retyped.
+  Krypty's own UI keeps its lime accent; Genesis Orange appears only inside the team's symbol.
