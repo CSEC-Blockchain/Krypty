@@ -1,0 +1,80 @@
+# Krypty
+
+**Find the cracks before attackers do.**
+
+Krypty is an automated, *passive* security testing platform for Web3 DApps. Enter a DApp URL; Krypty renders it in an isolated
+Chromium, inspects its HTTP surface and served code, and produces an evidence-backed report: every finding has a severity,
+confidence, classification, exact evidence, an explanation and a fix.
+
+> Only scan targets you own or are explicitly authorized to test.
+
+## Quick start
+
+```bash
+npm install
+npm run fixtures            # terminal 1 — local vulnerable (http://127.0.0.1:8101) + clean (https://127.0.0.1:8102) DApps
+KRYPTY_FIXTURE_ORIGINS=http://127.0.0.1:8101,https://127.0.0.1:8102 npm run dev   # terminal 2
+```
+
+Open http://localhost:3000, tick the authorization box, and pick **vulnerable** or **clean**.
+
+CLI demo (no UI): `KRYPTY_FIXTURE_ORIGINS=http://127.0.0.1:8101,https://127.0.0.1:8102 npm run demo`
+
+Chromium: Krypty uses `playwright-core` (pinned to match the installed browser). Point it at a specific binary with
+`KRYPTY_CHROMIUM_PATH`. If the browser cannot launch, the scan continues with static HTTP analysis and says so in the report.
+
+## Checks
+
+| # | Check | What it looks at | Honesty rule |
+|---|---|---|---|
+| 1 | Exposed secrets | PEM/Ethereum private keys, mnemonics, AWS, Stripe live, GitHub, Slack, LLM keys, RPC keys, JWT literals | Values are **redacted at detection time** (prefix + length + sha256 fingerprint). Public identifiers (WalletConnect projectId, contract addresses, placeholders, low-entropy hex) are ignored. |
+| 2 | Security headers | CSP (header + meta), frame-ancestors/XFO, HSTS, nosniff, Referrer-Policy | Reported as *missing hardening*, never as an exploit; max severity Medium. |
+| 3 | HTTPS & mixed content | Plain-HTTP delivery, HTTPS→HTTP redirect hops, http:// variant not upgrading, insecure scripts/media/forms | Lists exact URLs as evidence. |
+| 4 | Unsafe redirects | Observed redirect chain, redirect params carrying external URLs, DOM `location =` sinks fed by the URL | **No redirect payloads are sent.** Only a redirect actually observed for the scanned URL is "Confirmed". |
+| 5 | Wallet integration | Runtime: a passive EIP-1193 probe records provider calls (and whether a user gesture was active) and **rejects every signing/tx request**. Static: eth_sign, dynamic personal_sign, EIP-712 without chainId, unlimited approvals, no EIP-6963, no chainChanged/accountsChanged | Code patterns are always classified **Heuristic**. |
+| 6 | Authentication | SIWE message fields (Nonce, Issued At, Expiration), Math.random nonces, tokens in Web Storage, session-cookie flags | Frontend signals only; never claims backend vulnerabilities. |
+
+Classifications: **Confirmed** (directly observed), **Likely** (strong evidence, context-dependent), **Heuristic** (code pattern,
+needs review), **Observation** (informational). Risk score is 0–100 (higher = riskier), weighted by severity × confidence on a
+saturating curve.
+
+## Architecture
+
+```
+src/lib/scanner/
+  safety/ip-policy.ts         blocked CIDRs (loopback, RFC1918, link-local/metadata, CGNAT, multicast, reserved, ULA, NAT64, 6to4, IPv4-mapped…)
+  safety/url-validate.ts      scheme/host/port/credential policy (used for target, every redirect hop, every browser subrequest)
+  safety/safe-fetch.ts        the only network client: DNS-pinned connect, per-hop redirect re-validation, size/time caps, no cookies sent or stored
+  safety/fixture-allowlist.ts exact-origin dev escape hatch for local fixtures
+  http/inspect.ts             document fetch, http→https upgrade check, static script collection
+  browser/inspect.ts          isolated Playwright context; ALL requests intercepted and fulfilled via safe-fetch
+  checks/*.ts                 the six checks
+  findings.ts                 Zod validation, de-duplication, last-resort secret scrubbing
+  scoring.ts · redact.ts · limits.ts · orchestrator.ts (stages, progress, in-memory history)
+src/app/                      dashboard, live scan/report, finding detail, API routes
+fixtures/server.mjs           intentionally vulnerable + clean local DApps (synthetic credentials only)
+```
+
+## Safety model (Krypty must not become an SSRF tool)
+
+- HTTP/HTTPS only; ports 80/443/8080/8443; no `user:pass@` URLs; `localhost`, `.local`, `.internal`, single-label hosts rejected.
+- IP literals (including decimal/hex/octal encodings normalised by the URL parser and IPv4-mapped IPv6) are checked against the block list.
+- **DNS rebinding:** the custom `lookup` resolves *all* addresses, rejects the request if *any* is prohibited, and the socket connects to that exact validated address. The connected `remoteAddress` is re-checked.
+- **Redirects** are followed manually (max 5) and every hop is re-validated before it is followed.
+- **Browser:** every request (navigation, subresource, redirect) is intercepted and fulfilled by `safeFetch`; non-GET/HEAD requests, WebSockets, service workers, downloads and popups are blocked. Chromium is launched with a dead proxy so anything that escapes interception (preconnect, DNS prefetch, WebRTC) fails closed.
+- Limits: 60 s per scan, 10 s per request, 3 MB per response (decompressed), 40 assets / 12 MB total, 120 browser requests, 6 concurrent requests, 2 concurrent scans, 10 scans/min per client.
+- No transactions, signatures, form submissions or exploit payloads. Cookies are never sent; Set-Cookie values are dropped before storage.
+
+### Known limitations
+
+- Fixture targets live on 127.0.0.1, so they are only scannable when `KRYPTY_FIXTURE_ORIGINS` lists their exact origins (ignored when `NODE_ENV=production` unless `KRYPTY_ALLOW_FIXTURES_IN_PRODUCTION=1`). Self-signed TLS is accepted **only** for those origins.
+- Hostname-based blocking cannot know about split-horizon/internal DNS names that resolve to public IPs; the IP check is the authoritative control.
+- In-memory history resets on restart and is per-process (no database by design).
+- Heuristics can miss obfuscated code and can match unused code paths or bundled libraries — they are labelled accordingly.
+- Static analysis covers served HTML/JS only (no source maps, no authenticated areas, no backend).
+
+## Verification
+
+```bash
+npm run lint && npm run typecheck && npm test && npm run build
+```

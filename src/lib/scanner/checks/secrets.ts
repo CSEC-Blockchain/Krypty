@@ -175,9 +175,13 @@ const RULES: Rule[] = [
   },
 ];
 
+type Hit = { rule: Rule; value: string; valueIndex: number; asset: import("../types").Asset; location: string };
+
 export const checkSecrets: CheckFn = (ctx) => {
-  const findings: RawFinding[] = [];
+  // Pass 1: collect every secret value per asset so excerpts can redact all of them.
+  const hits: Hit[] = [];
   const claimed = new Set<string>();
+  const perAsset = new Map<string, Set<string>>();
   for (const rule of RULES) {
     for (const m of findAll(ctx.assets, rule.re)) {
       const value = m.match[rule.group ?? 0] ?? m.match[0];
@@ -186,24 +190,26 @@ export const checkSecrets: CheckFn = (ctx) => {
       const claimKey = `${value}|${m.asset.url}`;
       if (claimed.has(claimKey)) continue; // a more specific rule already reported this value
       claimed.add(claimKey);
-      const valueIndex = m.index + m.match[0].indexOf(value);
-      findings.push({
-        ruleId: rule.id,
-        title: rule.title,
-        severity: rule.severity,
-        confidence: rule.confidence,
-        classification: rule.classification,
-        affected: m.asset.url.split("#")[0]!,
-        evidence: [
-          { label: "Redacted value", value: redactSecret(value, rule.keepPrefix), location: m.location },
-          { label: "Code context (redacted)", value: excerpt(m.asset.body, valueIndex, value.length, value, rule.keepPrefix) },
-        ],
-        explanation: rule.explanation,
-        impact: "Publicly served assets are cached by CDNs, browsers, archives and scrapers; a leaked credential should be assumed to be in attacker hands.",
-        remediation: rule.remediation,
-        references: ["https://owasp.org/Top10/A02_2021-Cryptographic_Failures/", "https://cwe.mitre.org/data/definitions/798.html"],
-      });
+      if (!perAsset.has(m.asset.url)) perAsset.set(m.asset.url, new Set());
+      perAsset.get(m.asset.url)!.add(value);
+      hits.push({ rule, value, valueIndex: m.index + m.match[0].indexOf(value), asset: m.asset, location: m.location });
     }
   }
-  return findings;
+  // Pass 2: build findings; every excerpt redacts ALL secrets found in that asset.
+  return hits.map(({ rule, value, valueIndex, asset, location }): RawFinding => ({
+    ruleId: rule.id,
+    title: rule.title,
+    severity: rule.severity,
+    confidence: rule.confidence,
+    classification: rule.classification,
+    affected: asset.url.split("#")[0]!,
+    evidence: [
+      { label: "Redacted value", value: redactSecret(value, rule.keepPrefix), location },
+      { label: "Code context (redacted)", value: excerpt(asset.body, valueIndex, value.length, [...perAsset.get(asset.url)!], rule.keepPrefix) },
+    ],
+    explanation: rule.explanation,
+    impact: "Publicly served assets are cached by CDNs, browsers, archives and scrapers; a leaked credential should be assumed to be in attacker hands.",
+    remediation: rule.remediation,
+    references: ["https://owasp.org/Top10/A02_2021-Cryptographic_Failures/", "https://cwe.mitre.org/data/definitions/798.html"],
+  }));
 };

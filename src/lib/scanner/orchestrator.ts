@@ -137,7 +137,8 @@ export async function runScan(scan: Scan, url: URL): Promise<Scan> {
     // Rendered inline scripts that already appear verbatim in the served HTML are analysed via the document asset.
     browser?.inlineScripts.filter((body) => !documentHtml.includes(body.trim())).forEach((body, i) => push({ url: `${finalUrl.href}#rendered-inline-${i + 1}`, kind: "inline-script", body, bytes: Buffer.byteLength(body), truncated: false }));
     const stat = await collectStaticAssets(documentHtml, finalUrl, signal, seen);
-    stat.assets.forEach(push);
+    // Static inline scripts are already analysed as part of the document asset.
+    stat.assets.filter((a) => a.kind !== "inline-script").forEach(push);
     if (stat.errors.length) limitations.push(`${stat.errors.length} script(s) could not be fetched (e.g. ${stat.errors[0]}).`);
     if (assets.length >= LIMITS.maxAssets) limitations.push(`Asset limit reached (${LIMITS.maxAssets}); remaining assets were not analysed.`);
     end(scan, "assets", "done", `${assets.length} assets · ${(total / 1024).toFixed(1)} KB analysed`);

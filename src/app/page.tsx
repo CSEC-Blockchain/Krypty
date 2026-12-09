@@ -1,0 +1,52 @@
+import { ScanForm } from "@/components/ScanForm";
+import { RecentScans } from "@/components/RecentScans";
+import { Label } from "@/components/ui";
+
+const CHECKS = [
+  ["01", "Exposed secrets", "High-confidence credential patterns in served HTML and JavaScript — private keys, cloud and API keys. Always redacted."],
+  ["02", "Security headers", "CSP, HSTS, nosniff, Referrer-Policy and frame protection. Missing hardening is reported as such, not as an exploit."],
+  ["03", "HTTPS & mixed content", "Plain-HTTP delivery, downgrade redirects, insecure scripts, media and form actions — with the exact URLs."],
+  ["04", "Unsafe redirects", "Observed redirect chains, redirect parameters carrying external URLs and DOM sinks fed by the URL. No payloads sent."],
+  ["05", "Wallet integration", "Runtime wallet-probe observations plus code heuristics: eth_sign, unlimited approvals, EIP-712 domains, chain handling."],
+  ["06", "Authentication", "SIWE message structure, client-side nonces, tokens in Web Storage and session cookie flags — frontend signals only."],
+] as const;
+
+export default function Dashboard() {
+  return (
+    <div className="grid-bg -mx-5 px-5 sm:-mx-8 sm:px-8">
+      <section className="pt-16 pb-12 sm:pt-24">
+        <Label>Web3 application security · v0.1</Label>
+        <h1 className="mt-5 max-w-[16ch] text-[44px] font-semibold leading-[1.02] tracking-[-0.035em] sm:text-[68px]">
+          Find the cracks <span className="text-lime">before</span> attackers do.
+        </h1>
+        <p className="mt-6 max-w-[58ch] text-[16px] leading-relaxed text-dim">
+          Krypty renders your DApp in an isolated browser, inspects its HTTP surface and served code, and returns an evidence-backed
+          report — every finding with its source, confidence and a fix.
+        </p>
+        <div className="mt-10 max-w-[860px]">
+          <ScanForm />
+        </div>
+      </section>
+
+      <section className="pb-12">
+        <RecentScans />
+      </section>
+
+      <section id="checks" className="scroll-mt-20 pb-8">
+        <div className="mb-5 flex items-end justify-between">
+          <Label>Six passive checks</Label>
+          <span className="hidden font-mono text-[11px] text-mute sm:block">no transactions · no signatures · no exploit payloads</span>
+        </div>
+        <div className="grid gap-px border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
+          {CHECKS.map(([n, title, body]) => (
+            <div key={n} className="bg-ink p-6">
+              <div className="font-mono text-[12px] text-lime">{n}</div>
+              <h3 className="mt-4 text-[17px] font-medium tracking-tight">{title}</h3>
+              <p className="mt-2 text-[13.5px] leading-relaxed text-dim">{body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
