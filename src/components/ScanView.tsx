@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { useScan } from "@/lib/client/scan-client";
 import { CHECKS, SEVERITIES, type Finding, type Scan } from "@/lib/scanner/types";
+import { ExportBar } from "./ExportBar";
+import { ContractsSection, WalletRequestsSection } from "./Web3Sections";
 import { ClassificationTag, ConfidenceMeter, Label, SEV_COLOR, SeverityBadge, riskColor } from "./ui";
 
 export function ScanView({ id }: { id: string }) {
@@ -153,7 +155,7 @@ function Report({ scan }: { scan: Scan }) {
           </div>
           {total === 0 && (
             <p className="mt-4 border-l-2 border-lime pl-3 text-[13px] text-dim">
-              No issues detected by the six passive checks. This is not a guarantee of security — see scan limitations.
+              No issues detected by the passive checks. This is not a guarantee of security — see scan limitations.
             </p>
           )}
         </section>
@@ -184,6 +186,8 @@ function Report({ scan }: { scan: Scan }) {
           </dl>
         </section>
       </div>
+
+      <ExportBar scan={scan} />
 
       {/* Findings by category */}
       <div className="mt-12 flex items-end justify-between">
@@ -216,6 +220,13 @@ function Report({ scan }: { scan: Scan }) {
           );
         })}
       </div>
+
+      {scan.web3 && (
+        <>
+          <WalletRequestsSection w={scan.web3} />
+          <ContractsSection w={scan.web3} />
+        </>
+      )}
 
       {/* Metadata */}
       <div className="mt-14 grid gap-px border border-line bg-line md:grid-cols-2">

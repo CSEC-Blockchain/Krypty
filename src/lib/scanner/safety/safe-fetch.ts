@@ -101,7 +101,15 @@ function outboundHeaders(extra?: Record<string, string>): Record<string, string>
   return out;
 }
 
-function singleRequest(url: URL, opts: Required<Pick<SafeFetchOptions, "method" | "maxBytes" | "timeoutMs">> & SafeFetchOptions) {
+type InternalOptions = Omit<SafeFetchOptions, "method"> & {
+  method: "GET" | "HEAD" | "POST";
+  maxBytes: number;
+  timeoutMs: number;
+  /** JSON request body; only used by safeJsonPost. */
+  jsonBody?: string;
+};
+
+function singleRequest(url: URL, opts: InternalOptions) {
   return new Promise<Omit<SafeResponse, "requestedUrl" | "redirects">>((resolve, reject) => {
     const fixture = isFixtureOrigin(url);
     const host = url.hostname.replace(/^\[|\]$/g, "");
@@ -119,7 +127,9 @@ function singleRequest(url: URL, opts: Required<Pick<SafeFetchOptions, "method" 
         // Self-signed certificates are accepted ONLY for explicitly allow-listed local fixture origins.
         rejectUnauthorized: !fixture,
         agent: false, // no connection reuse across hosts — every socket goes through the guarded lookup
-        headers: outboundHeaders(opts.headers),
+        headers: opts.jsonBody === undefined
+          ? outboundHeaders(opts.headers)
+          : { ...outboundHeaders(opts.headers), accept: "application/json", "content-type": "application/json", "content-length": String(Buffer.byteLength(opts.jsonBody)) },
         timeout: opts.timeoutMs,
         signal: opts.signal,
       },
@@ -185,6 +195,7 @@ function singleRequest(url: URL, opts: Required<Pick<SafeFetchOptions, "method" 
     );
     req.on("timeout", () => req.destroy(new Error(`Request timed out after ${opts.timeoutMs}ms`)));
     req.on("error", reject);
+    if (opts.jsonBody !== undefined) req.write(opts.jsonBody);
     req.end();
   });
 }
@@ -194,12 +205,12 @@ function singleRequest(url: URL, opts: Required<Pick<SafeFetchOptions, "method" 
  * addresses, re-validates every redirect hop, and bounds time and size.
  */
 export async function safeFetch(input: string | URL, options: SafeFetchOptions = {}): Promise<SafeResponse> {
-  const opts = {
+  const opts: InternalOptions = {
+    ...options,
     method: options.method ?? "GET",
     maxBytes: options.maxBytes ?? LIMITS.maxResponseBytes,
     timeoutMs: options.timeoutMs ?? LIMITS.requestTimeoutMs,
-    ...options,
-  } as const;
+  };
   const maxRedirects = options.maxRedirects ?? LIMITS.maxRedirects;
   const requested = validateUrl(input);
   const redirects: RedirectHop[] = [];
@@ -231,4 +242,25 @@ export async function safeFetch(input: string | URL, options: SafeFetchOptions =
     }
     return { ...res, requestedUrl: requested.href, redirects };
   }
+}
+
+/**
+ * JSON POST for Krypty's own read-only infrastructure calls (public JSON-RPC nodes, Sourcify).
+ * Never used for scan targets or on behalf of a scanned page. Same destination policy as
+ * safeFetch (DNS pinning, IP policy) and never follows redirects.
+ */
+export async function safeJsonPost(
+  input: string | URL,
+  body: unknown,
+  options: { timeoutMs?: number; maxBytes?: number; signal?: AbortSignal } = {},
+): Promise<SafeResponse> {
+  const url = validateUrl(input);
+  const res = await singleRequest(url, {
+    method: "POST",
+    jsonBody: JSON.stringify(body),
+    maxBytes: options.maxBytes ?? 512 * 1024,
+    timeoutMs: options.timeoutMs ?? 8_000,
+    signal: options.signal,
+  });
+  return { ...res, requestedUrl: url.href, redirects: [] };
 }

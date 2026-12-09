@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const VULN_PORT = Number(process.env.FIXTURE_VULN_PORT || 8101);
 const CLEAN_PORT = Number(process.env.FIXTURE_CLEAN_PORT || 8102);
+const CHAIN_PORT = Number(process.env.FIXTURE_CHAIN_PORT || 8103);
 const HOST = '127.0.0.1';
 const CLEAN_ORIGIN = `https://${HOST}:${CLEAN_PORT}/`;
 
@@ -26,6 +27,22 @@ const STRIPE = ['sk_', 'live_', 'KRYPTYsynthetic0000000000TESTONLY'];
 const RPC = ['https://eth-mainnet.g.alchemy.com/v2/', 'kryptySynthetic', 'AlchemyKey00000'];
 const b64u = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const JWT = [b64u({ alg: 'HS256', typ: 'JWT' }), '.', b64u({ sub: '0xSyntheticUser', role: 'admin', iat: 1700000000 }), '.', 'c3ludGhldGljLXNpZ25hdHVy', 'ZS1ub3QtcmVhbA'].join('');
+
+// ---------- synthetic on-chain world (mock RPC + mock Sourcify) ----------
+// None of these addresses are real deployments. They only exist inside the mock chain server below.
+const SYN = {
+  token: '0xc0FfEe000000000000000000000000000000c0De', // upgradeable proxy, unverified
+  impl: '0xc0FfEe000000000000000000000000000000Beef',  // implementation, verified on mock Sourcify
+  admin: '0xAd00000000000000000000000000000000000001', // proxy admin: a plain key (EOA)
+  spender: '0xBAd0000000000000000000000000000000000BAd', // approval spender: a plain key (EOA)
+  router: '0x5afe00000000000000000000000000000000cafe', // router named in the bundle, verified
+};
+const CODE = new Set([SYN.token, SYN.impl, SYN.router].map((a) => a.toLowerCase()));
+const VERIFIED = new Map([[SYN.impl.toLowerCase(), 'SyntheticToken'], [SYN.router.toLowerCase(), 'SyntheticRouter']]);
+const word = (addr) => '0x' + addr.slice(2).toLowerCase().padStart(64, '0');
+const SLOT_IMPL = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
+const SLOT_ADMIN = '0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103';
+const ZERO_WORD = '0x' + '0'.repeat(64);
 
 // ---------- vulnerable DApp content ----------
 const VULN_INDEX = src(String.raw`<!doctype html>
@@ -44,6 +61,7 @@ const VULN_INDEX = src(String.raw`<!doctype html>
 <script src="/app.js"></script>
 <script src="/wallet.js"></script>
 <script src="/auth.js"></script>
+<script src="/connect.js"></script>
 <script src="http://insecure-cdn.krypty-fixture.invalid/analytics.js"></script>
 <script>
 const next = new URLSearchParams(window.location.search).get('redirect'); if (next) { window.location.href = next; }
@@ -65,7 +83,7 @@ const APP_JS = [
   `const rpcUrl = "${RPC.join('')}";`,
   '// public identifiers (not secrets)',
   'const walletConnectProjectId = "3f1e2d4c5b6a79880a1b2c3d4e5f6a7b";',
-  'const routerAddress = "0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D";',
+  'const routerAddress = "0x5afe00000000000000000000000000000000cafe";',
   'export const config = { awsAccessKeyId, awsSecretAccessKey, DEPLOYER_PRIVATE_KEY, stripeSecretKey, rpcUrl, walletConnectProjectId, routerAddress };',
   'window.VULNSWAP_CONFIG = config;',
   '',
@@ -73,7 +91,7 @@ const APP_JS = [
 
 const WALLET_JS = src(String.raw`// Risky wallet integration (fixture; never functional)
 const EXPECTED_CHAIN_ID = 1;
-const ROUTER = '0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D';
+const ROUTER = '0x5afe00000000000000000000000000000000cafe';
 const MAX_UINT256 = '0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff';
 let account = null;
 
@@ -109,6 +127,19 @@ async function ensureMainnet() {
   await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: '0x' + EXPECTED_CHAIN_ID.toString(16) }] });
 }
 `);
+
+// Click-driven wallet flow: what a drainer-style DApp does after "Connect Wallet".
+const CONNECT_JS = src(String.raw`// Connect flow (fixture; every request is rejected by Krypty's probe)
+const TOKEN = '__TOKEN__';
+const SPENDER = '__SPENDER__';
+fetch('/rpc', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: TOKEN, data: '0x18160ddd' }, 'latest'] }) }).catch(() => {});
+document.getElementById('connect').addEventListener('click', async () => {
+  const [acct] = await window.ethereum.request({ method: 'eth_requestAccounts' });
+  try { await window.ethereum.request({ method: 'personal_sign', params: ['0x' + 'ab'.repeat(32), acct] }); } catch (e) {}
+  const data = '0x095ea7b3' + SPENDER.slice(2).toLowerCase().padStart(64, '0') + 'f'.repeat(64);
+  try { await window.ethereum.request({ method: 'eth_sendTransaction', params: [{ from: acct, to: TOKEN, data }] }); } catch (e) {}
+});
+`).replace('__TOKEN__', SYN.token).replace('__SPENDER__', SYN.spender);
 
 const AUTH_JS = src(String.raw`// Weak SIWE-ish auth (fixture)
 function buildMessage(domain, address, uri) {
@@ -220,6 +251,7 @@ function vulnHandler(req, res) {
     case '/app.js': return send(res, 200, JS, APP_JS);
     case '/wallet.js': return send(res, 200, JS, WALLET_JS);
     case '/auth.js': return send(res, 200, JS, AUTH_JS);
+    case '/connect.js': return send(res, 200, JS, CONNECT_JS);
     case '/login': return send(res, 200, HTML, '<!doctype html><title>Login</title><h1>Login</h1><p>Sign in with your wallet.</p>');
     case '/go': {
       const target = url.searchParams.get('url') || '';
@@ -245,6 +277,44 @@ function cleanHandler(req, res) {
   }
 }
 
+// Mock JSON-RPC node and Sourcify API for the synthetic chain. Read-only answers only.
+function rpcResult(method, params) {
+  const p = params || [];
+  if (method === 'eth_chainId') return '0x1';
+  if (method === 'eth_getCode') return CODE.has(String(p[0]).toLowerCase()) ? '0x6080604052' : '0x';
+  if (method === 'eth_getStorageAt') {
+    if (String(p[0]).toLowerCase() !== SYN.token.toLowerCase()) return ZERO_WORD;
+    if (p[1] === SLOT_IMPL) return word(SYN.impl);
+    if (p[1] === SLOT_ADMIN) return word(SYN.admin);
+    return ZERO_WORD;
+  }
+  if (method === 'eth_call') return null; // every view call "reverts"
+  return null;
+}
+
+function chainHandler(req, res) {
+  const url = new URL(req.url, `http://${HOST}`);
+  if (req.method === 'POST' && url.pathname === '/rpc') {
+    let body = '';
+    req.on('data', (c) => { body += c; if (body.length > 65536) req.destroy(); });
+    req.on('end', () => {
+      let msg;
+      try { msg = JSON.parse(body); } catch { return send(res, 400, 'application/json', '{}'); }
+      const result = rpcResult(msg.method, msg.params);
+      const out = msg.method === 'eth_call' ? { jsonrpc: '2.0', id: msg.id, error: { code: 3, message: 'execution reverted' } } : { jsonrpc: '2.0', id: msg.id, result };
+      send(res, 200, 'application/json', JSON.stringify(out));
+    });
+    return;
+  }
+  const m = url.pathname.match(/^\/v2\/contract\/(\d+)\/(0x[0-9a-fA-F]{40})$/);
+  if (req.method === 'GET' && m) {
+    const name = VERIFIED.get(m[2].toLowerCase());
+    if (name) return send(res, 200, 'application/json', JSON.stringify({ match: 'exact_match', compilation: { name } }));
+    return send(res, 404, 'application/json', JSON.stringify({ error: 'not found' }));
+  }
+  return send(res, 404, 'text/plain; charset=utf-8', 'Not Found');
+}
+
 function ensureCerts() {
   const dir = path.join(HERE, '.certs');
   const key = path.join(dir, 'key.pem');
@@ -258,15 +328,19 @@ function ensureCerts() {
 
 const vuln = http.createServer(vulnHandler);
 const clean = https.createServer(ensureCerts(), cleanHandler);
-const servers = [vuln, clean];
+const chain = http.createServer(chainHandler);
+const servers = [vuln, clean, chain];
 
 await Promise.all([
   new Promise((r) => vuln.listen(VULN_PORT, HOST, r)),
   new Promise((r) => clean.listen(CLEAN_PORT, HOST, r)),
+  new Promise((r) => chain.listen(CHAIN_PORT, HOST, r)),
 ]);
 console.log(`Vulnerable DApp: http://${HOST}:${VULN_PORT}/`);
 console.log(`Clean DApp:      https://${HOST}:${CLEAN_PORT}/`);
-console.log(`Scan with KRYPTY_FIXTURE_ORIGINS=http://${HOST}:${VULN_PORT},https://${HOST}:${CLEAN_PORT}`);
+console.log(`Mock chain:      http://${HOST}:${CHAIN_PORT}/rpc (synthetic contracts only)`);
+console.log(`Scan with KRYPTY_FIXTURE_ORIGINS=http://${HOST}:${VULN_PORT},https://${HOST}:${CLEAN_PORT},http://${HOST}:${CHAIN_PORT}`);
+console.log(`     and  KRYPTY_RPC_1=http://${HOST}:${CHAIN_PORT}/rpc KRYPTY_SOURCIFY_URL=http://${HOST}:${CHAIN_PORT}`);
 
 function shutdown() {
   for (const s of servers) { s.close(); s.closeAllConnections?.(); }

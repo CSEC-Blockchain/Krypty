@@ -3,7 +3,8 @@ import { safeFetch } from "../safety/safe-fetch";
 import { validateUrl } from "../safety/url-validate";
 import { LIMITS } from "../limits";
 import { isTextual } from "../http/inspect";
-import type { Asset, ObservedRequest, WalletCall } from "../types";
+import type { Asset, ObservedRequest, RpcCall, WalletCall } from "../types";
+import { SYNTHETIC_ACCOUNT } from "../web3/decode";
 
 export type BrowserResult = {
   documentHtml: string | null;
@@ -11,36 +12,91 @@ export type BrowserResult = {
   assets: Asset[];
   requests: ObservedRequest[];
   walletCalls: WalletCall[];
+  rpcCalls: RpcCall[];
+  /** Bounded UI interactions performed (connect-wallet clicks). */
+  interaction: string[];
   inlineScripts: string[];
 };
 
 /**
- * A passive EIP-1193 provider stub. It records which wallet methods the page calls and
- * whether a user gesture was active, and REJECTS every state-changing or signing request
- * (code 4001). It never exposes accounts and never signs anything.
+ * A passive EIP-1193 provider stub. It records every wallet request (method, parameters and
+ * whether a user gesture was active) so Krypty can decode what the page would ask a user to
+ * sign. When the page asks to connect, it hands over a clearly synthetic account that has no
+ * key. It REJECTS every signing or state-changing request (code 4001) and never signs anything.
  */
 const WALLET_PROBE = `(() => {
+  const SYNTHETIC = '${SYNTHETIC_ACCOUNT}';
   const calls = [];
   const t0 = performance.now();
   const listeners = {};
-  const READS = { eth_chainId: '0x1', net_version: '1', eth_accounts: [] };
+  let connected = false;
+  const emit = (ev, v) => (listeners[ev] || []).forEach((fn) => { try { fn(v); } catch (e) {} });
+  const snapshot = (p) => { try { const s = JSON.stringify(p === undefined ? [] : p); return s.length > 8000 ? s.slice(0, 8000) : s; } catch (e) { return undefined; } };
   const provider = {
     isKryptyProbe: true,
+    isMetaMask: true,
     request: (args) => {
       const method = String(args && args.method || 'unknown').slice(0, 64);
-      calls.push({ method, atMs: Math.round(performance.now() - t0), userGesture: !!(navigator.userActivation && navigator.userActivation.isActive) });
-      if (Object.prototype.hasOwnProperty.call(READS, method)) return Promise.resolve(READS[method]);
+      if (calls.length < 200) calls.push({ method, atMs: Math.round(performance.now() - t0), userGesture: !!(navigator.userActivation && navigator.userActivation.isActive), params: snapshot(args && args.params) });
+      if (method === 'eth_chainId') return Promise.resolve('0x1');
+      if (method === 'net_version') return Promise.resolve('1');
+      if (method === 'eth_accounts') return Promise.resolve(connected ? [SYNTHETIC] : []);
+      if (method === 'eth_requestAccounts' || method === 'enable') {
+        connected = true;
+        setTimeout(() => { emit('connect', { chainId: '0x1' }); emit('accountsChanged', [SYNTHETIC]); }, 0);
+        return Promise.resolve([SYNTHETIC]);
+      }
+      if (method === 'wallet_requestPermissions') { connected = true; return Promise.resolve([{ parentCapability: 'eth_accounts' }]); }
+      if (method === 'eth_getBalance') return Promise.resolve('0x0');
+      if (method === 'eth_blockNumber') return Promise.resolve('0x1');
       return Promise.reject(Object.assign(new Error('Krypty probe: request rejected (no wallet actions are performed)'), { code: 4001 }));
     },
     on: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); return provider; },
     removeListener: () => provider,
     enable: () => provider.request({ method: 'eth_requestAccounts' }),
-    send: (m) => provider.request(typeof m === 'string' ? { method: m } : m),
-    sendAsync: (p, cb) => provider.request(p).then((r) => cb(null, { result: r }), (e) => cb(e)),
+    send: (m, p) => provider.request(typeof m === 'string' ? { method: m, params: p } : m),
+    sendAsync: (p, cb) => provider.request(p).then((r) => cb(null, { id: p && p.id, jsonrpc: '2.0', result: r }), (e) => cb(e)),
   };
   Object.defineProperty(window, 'ethereum', { value: provider, configurable: false, writable: false });
   Object.defineProperty(window, '__kryptyWalletCalls', { value: calls, configurable: false, writable: false });
+  // EIP-6963 discovery, so modern wallet pickers list the probe.
+  const info = Object.freeze({ uuid: '00000000-0000-4000-8000-4b7279707479', name: 'Krypty probe (synthetic)', icon: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E', rdns: 'app.krypty.probe' });
+  const announce = () => window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail: Object.freeze({ info, provider }) }));
+  window.addEventListener('eip6963:requestProvider', announce);
+  announce();
 })();`;
+
+/** Extracts method / target / selector from a JSON-RPC body the page tried to POST. The body is never sent. */
+export function parseRpcBody(body: string | null, endpoint: string): RpcCall[] {
+  if (!body || body.length > 200_000) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return [];
+  }
+  const items = Array.isArray(parsed) ? parsed : [parsed];
+  let host = "";
+  try {
+    host = new URL(endpoint).host;
+  } catch {
+    return [];
+  }
+  const out: RpcCall[] = [];
+  for (const it of items.slice(0, 50)) {
+    if (!it || typeof it !== "object") continue;
+    const { jsonrpc, method, params } = it as { jsonrpc?: unknown; method?: unknown; params?: unknown };
+    if (jsonrpc !== "2.0" || typeof method !== "string") continue;
+    const first = Array.isArray(params) ? (params[0] as { to?: unknown; data?: unknown; input?: unknown } | undefined) : undefined;
+    const to = typeof first?.to === "string" && /^0x[0-9a-fA-F]{40}$/.test(first.to) ? first.to : undefined;
+    const data = typeof first?.data === "string" ? first.data : typeof first?.input === "string" ? first.input : undefined;
+    out.push({ method: method.slice(0, 64), to, selector: data && /^0x[0-9a-fA-F]{8}/.test(data) ? data.slice(0, 10).toLowerCase() : undefined, endpointHost: host });
+  }
+  return out;
+}
+
+const CONNECT_LABEL = /^\s*(connect(\s+(a\s+|your\s+)?wallet)?|connect\s+to\s+wallet|sign\s+in\s+with\s+(ethereum|wallet)|log\s*in\s+with\s+wallet)\s*$/i;
+const WALLET_OPTION = /^(metamask|browser\s+wallet|injected(\s+wallet)?|krypty\s+probe.*|ethereum\s+wallet|web3\s+wallet)$/i;
 
 let browserPromise: Promise<Browser> | null = null;
 
@@ -105,6 +161,49 @@ class Semaphore {
   }
 }
 
+/**
+ * Reaches the wallet flow the way a user would, within tight bounds: at most one click on a
+ * visible "Connect wallet" control and one click on an injected-wallet option in the picker that
+ * opens. Clicks run inside the same sandbox: every request they trigger is still intercepted and
+ * only GET/HEAD requests are ever sent, so no form, transaction or signature leaves the browser.
+ */
+async function exploreWalletFlow(page: import("playwright-core").Page, interaction: string[], signal: AbortSignal) {
+  if (signal.aborted) return;
+  const clickFirst = async (re: RegExp, what: string) => {
+    for (const role of ["button", "link"] as const) {
+      const loc = page.getByRole(role, { name: re }).first();
+      if (await loc.isVisible({ timeout: 300 }).catch(() => false)) {
+        // Never click a control that would submit a form: that would be a form submission, which Krypty does not do.
+        const submits = await loc
+          .evaluate((el) => {
+            const form = (el as HTMLButtonElement).form ?? el.closest("form");
+            if (!form || el.tagName === "A") return false;
+            const type = (el.getAttribute("type") || (el.tagName === "BUTTON" ? "submit" : "")).toLowerCase();
+            return type === "submit" || type === "image";
+          }, undefined, { timeout: 500 })
+          .catch(() => true);
+        if (submits) {
+          interaction.push(`Skipped ${role} matching ${what}: it would submit a form`);
+          return false;
+        }
+        const label = ((await loc.innerText({ timeout: 500 }).catch(() => "")) || what).trim().slice(0, 60);
+        const ok = await loc.click({ timeout: 2_000, noWaitAfter: true }).then(() => true, () => false);
+        if (ok) interaction.push(`Clicked ${role} "${label}" (${what})`);
+        return ok;
+      }
+    }
+    return false;
+  };
+  try {
+    if (!(await clickFirst(CONNECT_LABEL, "connect-wallet control"))) return;
+    await page.waitForTimeout(1_200);
+    if (await clickFirst(WALLET_OPTION, "injected-wallet option")) await page.waitForTimeout(1_200);
+    await page.waitForTimeout(LIMITS.settleMs);
+  } catch {
+    /* exploration is best-effort; the static and load-time results still stand */
+  }
+}
+
 export async function inspectInBrowser(target: URL, signal: AbortSignal): Promise<BrowserResult> {
   const browser = await getBrowser();
   const context = await browser.newContext({
@@ -116,6 +215,8 @@ export async function inspectInBrowser(target: URL, signal: AbortSignal): Promis
     viewport: { width: 1280, height: 800 },
   });
   const requests: ObservedRequest[] = [];
+  const rpcCalls: RpcCall[] = [];
+  const interaction: string[] = [];
   const assets: Asset[] = [];
   let assetBytes = 0;
   let documentHtml: string | null = null;
@@ -139,6 +240,8 @@ export async function inspectInBrowser(target: URL, signal: AbortSignal): Promis
         return route.abort("blockedbyclient");
       }
       if (req.method() !== "GET" && req.method() !== "HEAD") {
+        // JSON-RPC reads tell us which contracts the page uses. Parse the body locally; never send it.
+        if (req.method() === "POST" && rpcCalls.length < 200) rpcCalls.push(...parseRpcBody(req.postData(), url).slice(0, 200 - rpcCalls.length));
         record.reason = `${req.method()} requests are never sent (passive scan)`;
         return route.abort("blockedbyclient");
       }
@@ -188,6 +291,7 @@ export async function inspectInBrowser(target: URL, signal: AbortSignal): Promis
     page.on("popup", (p) => void p.close().catch(() => {}));
     await page.goto(target.href, { waitUntil: "load", timeout: LIMITS.navigationTimeoutMs });
     await page.waitForTimeout(LIMITS.settleMs);
+    await exploreWalletFlow(page, interaction, signal);
 
     const renderedHtml = (await page.content()).slice(0, LIMITS.maxResponseBytes);
     const walletCalls = await page
@@ -196,7 +300,7 @@ export async function inspectInBrowser(target: URL, signal: AbortSignal): Promis
     const inlineScripts = await page
       .evaluate(() => Array.from(document.querySelectorAll("script:not([src])")).map((s) => (s.textContent ?? "").slice(0, 200_000)))
       .catch(() => [] as string[]);
-    return { documentHtml, renderedHtml, assets, requests, walletCalls, inlineScripts: inlineScripts.filter((s) => s.trim()) };
+    return { documentHtml, renderedHtml, assets, requests, walletCalls, rpcCalls, interaction, inlineScripts: inlineScripts.filter((s) => s.trim()) };
   } finally {
     await context.close().catch(() => {});
   }

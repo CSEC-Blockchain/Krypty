@@ -1,5 +1,6 @@
 import type { RawFinding, ScanContext } from "../types";
 import { anyAssetMatches, findAll, snippet, type CheckFn } from "./util";
+import { decodedWalletFindings } from "./wallet-decoded";
 
 const SIGNING = new Set(["eth_sign", "personal_sign", "eth_signTypedData", "eth_signTypedData_v3", "eth_signTypedData_v4", "eth_sendTransaction", "wallet_sendCalls"]);
 const CONNECT = new Set(["eth_requestAccounts", "wallet_requestPermissions", "enable"]);
@@ -41,6 +42,9 @@ export const checkWallet: CheckFn = (ctx: ScanContext) => {
       remediation: "Trigger wallet connection only from an explicit 'Connect wallet' action; use eth_accounts to silently check existing authorisation.",
     });
   }
+
+  // --- Decoded runtime wallet requests (approvals, permits, blind signing, SIWE).
+  f.push(...decodedWalletFindings(ctx));
 
   // --- eth_sign (blind signing of arbitrary hashes).
   const ethSign = findAll(assets, /method\s*:\s*["'`]eth_sign["'`]/);

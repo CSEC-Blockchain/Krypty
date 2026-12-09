@@ -18,6 +18,7 @@ export const CHECKS = [
   { id: "redirects", name: "Unsafe redirects", category: "Redirects" },
   { id: "wallet", name: "Wallet integration", category: "Wallet Integration" },
   { id: "auth", name: "Authentication", category: "Authentication" },
+  { id: "contracts", name: "Contract checks", category: "Smart Contracts" },
 ] as const;
 export type CheckId = (typeof CHECKS)[number]["id"];
 
@@ -29,7 +30,7 @@ export const evidenceSchema = z.object({
 
 export const findingSchema = z.object({
   id: z.string(),
-  checkId: z.enum(["secrets", "headers", "transport", "redirects", "wallet", "auth"]),
+  checkId: z.enum(["secrets", "headers", "transport", "redirects", "wallet", "auth", "contracts"]),
   ruleId: z.string(),
   title: z.string(),
   severity: z.enum(SEVERITIES),
@@ -69,7 +70,66 @@ export type ObservedRequest = {
   reason?: string;
 };
 
-export type WalletCall = { method: string; atMs: number; userGesture: boolean };
+/** A call the page made to the injected wallet probe. `params` is JSON, truncated; nothing was ever signed. */
+export type WalletCall = { method: string; atMs: number; userGesture: boolean; params?: string };
+
+/** A JSON-RPC call the page tried to send to its own RPC node. Captured from the blocked POST; never sent. */
+export type RpcCall = { method: string; to?: string; selector?: string; endpointHost: string };
+
+export type Controller =
+  | { type: "eoa" }
+  | { type: "safe"; threshold: number; owners: number }
+  | { type: "contract" }
+  | { type: "unknown" };
+
+export type ContractFact = {
+  address: string;
+  /** Well-known label (e.g. "Uniswap Permit2"), if any. */
+  label?: string;
+  chainId: number;
+  /** Why Krypty looked at this address. */
+  sources: string[];
+  /** Strongest source: a wallet request beats an RPC call, which beats a bundle mention. */
+  origin: "wallet" | "rpc" | "bundle";
+  isContract: boolean | null;
+  verification: { status: "verified" | "partial" | "unverified" | "unknown"; by: string[]; name?: string };
+  proxy?: {
+    standard: "EIP-1967" | "EIP-1967 beacon";
+    implementation?: string;
+    implementationVerification?: "verified" | "partial" | "unverified" | "unknown";
+    admin?: string;
+    adminController?: Controller;
+  };
+  owner?: string;
+  ownerController?: Controller;
+  errors: string[];
+};
+
+export type DecodedRequest = {
+  method: string;
+  atMs: number;
+  userGesture: boolean;
+  kind: "connect" | "transaction" | "typed-data" | "message" | "blind-hash" | "chain" | "read" | "other";
+  /** One plain-language sentence. */
+  summary: string;
+  fields: { label: string; value: string }[];
+  /** Addresses the request would grant rights to or send value to. */
+  counterparties: { role: string; address: string }[];
+  flags: { id: string; text: string }[];
+};
+
+export type Web3Report = {
+  chainId: number;
+  chainName: string;
+  chainReason: string;
+  /** Bounded UI interactions performed to reach the wallet flow. */
+  interaction: string[];
+  decodedRequests: DecodedRequest[];
+  rpcCalls: RpcCall[];
+  contracts: ContractFact[];
+  contractLookup: "done" | "partial" | "skipped";
+  notes: string[];
+};
 
 export type ScanContext = {
   target: URL;
@@ -89,6 +149,7 @@ export type ScanContext = {
   requests: ObservedRequest[];
   wallet: { probeInstalled: boolean; calls: WalletCall[] };
   browserUsed: boolean;
+  web3: Web3Report;
 };
 
 export type StageStatus = "pending" | "running" | "done" | "skipped" | "failed";
@@ -122,6 +183,7 @@ export type Scan = {
   findings: Finding[];
   risk?: RiskSummary;
   metadata?: ScanMetadata;
+  web3?: Web3Report;
   error?: string;
 };
 

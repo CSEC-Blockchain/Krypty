@@ -8,8 +8,10 @@ const CHECKS = [
   ["02", "Security headers", "CSP, HSTS, nosniff, Referrer-Policy and frame protection. Missing hardening is reported as such, not as an exploit."],
   ["03", "HTTPS & mixed content", "Plain-HTTP delivery, downgrade redirects, insecure scripts, media and form actions — with the exact URLs."],
   ["04", "Unsafe redirects", "Observed redirect chains, redirect parameters carrying external URLs and DOM sinks fed by the URL. No payloads sent."],
-  ["05", "Wallet integration", "Runtime wallet-probe observations plus code heuristics: eth_sign, unlimited approvals, EIP-712 domains, chain handling."],
+  ["05", "Wallet requests", "Every request the page sends the wallet, decoded: approvals, permits, blind hashes, SIWE. Krypty answers with a synthetic account and signs nothing."],
   ["06", "Authentication", "SIWE message structure, client-side nonces, tokens in Web Storage and session cookie flags — frontend signals only."],
+  ["07", "Contract checks", "Read-only lookups on the contracts the DApp uses: code at the address, verified source, upgrade keys and owners."],
+  ["08", "Agent-ready reports", "Export any report as Markdown, or copy it as a prompt for Claude Code, Cursor or Antigravity to start fixing."],
 ] as const;
 
 export default function Dashboard() {
@@ -35,10 +37,10 @@ export default function Dashboard() {
 
       <section id="checks" className="scroll-mt-20 pb-8">
         <div className="mb-5 flex items-end justify-between">
-          <Label>Six passive checks</Label>
+          <Label>Seven passive checks · one export</Label>
           <span className="hidden font-mono text-[11px] text-mute sm:block">no transactions · no signatures · no exploit payloads</span>
         </div>
-        <div className="grid gap-px border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-px border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
           {CHECKS.map(([n, title, body]) => (
             <div key={n} className="bg-ink p-6">
               <div className="font-mono text-[12px] text-lime">{n}</div>

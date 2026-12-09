@@ -14,9 +14,13 @@ confidence, classification, exact evidence, an explanation and a fix.
 
 ```bash
 npm install
-npm run fixtures            # terminal 1 — local vulnerable (http://127.0.0.1:8101) + clean (https://127.0.0.1:8102) DApps
-KRYPTY_FIXTURE_ORIGINS=http://127.0.0.1:8101,https://127.0.0.1:8102 npm run dev   # terminal 2
+npm run fixtures            # terminal 1: vulnerable (http://127.0.0.1:8101) + clean (https://127.0.0.1:8102) DApps, mock chain (http://127.0.0.1:8103)
+KRYPTY_FIXTURE_ORIGINS=http://127.0.0.1:8101,https://127.0.0.1:8102,http://127.0.0.1:8103 \
+KRYPTY_RPC_1=http://127.0.0.1:8103/rpc KRYPTY_SOURCIFY_URL=http://127.0.0.1:8103 npm run dev   # terminal 2
 ```
+
+The mock chain serves a synthetic token proxy, its implementation and a router so contract checks run offline. Leave out
+`KRYPTY_RPC_1` and `KRYPTY_SOURCIFY_URL` to use the public defaults instead.
 
 Open http://localhost:3000, tick the authorization box, and pick **vulnerable** or **clean**.
 
@@ -35,6 +39,22 @@ Chromium: Krypty uses `playwright-core` (pinned to match the installed browser).
 | 4 | Unsafe redirects | Observed redirect chain, redirect params carrying external URLs, DOM `location =` sinks fed by the URL | **No redirect payloads are sent.** Only a redirect actually observed for the scanned URL is "Confirmed". |
 | 5 | Wallet integration | Runtime: a passive EIP-1193 probe records provider calls (and whether a user gesture was active) and **rejects every signing/tx request**. Static: eth_sign, dynamic personal_sign, EIP-712 without chainId, unlimited approvals, no EIP-6963, no chainChanged/accountsChanged | Code patterns are always classified **Heuristic**. |
 | 6 | Authentication | SIWE message fields (Nonce, Issued At, Expiration), Math.random nonces, tokens in Web Storage, session-cookie flags | Frontend signals only; never claims backend vulnerabilities. |
+| 7 | Contract checks | Addresses from wallet requests, the page's JSON-RPC calls and bundles (max 8). Read-only: `eth_getCode`, EIP-1967 implementation/admin/beacon slots, `owner()`, Safe `getThreshold`/`getOwners`, Sourcify (and Etherscan if `ETHERSCAN_API_KEY` is set). Flags approvals to addresses with no code, unverified source, upgrade keys held by one EOA, EOA owners; notes Safe-controlled upgrades | Verification checked on Sourcify only is an **Observation**. The chain is inferred (wallet switch → RPC host → mainnet) and the report says which. Krypty does not analyse what an owner can do. |
+
+### Wallet-request decoding
+
+The probe answers `eth_requestAccounts` with a **synthetic account** (`0x4b727970747970726f6265000000000000000000`, "Kryptyprobe",
+not a real wallet) and rejects every signature and transaction with error 4001. To reach the wallet flow Krypty clicks at most
+**one** "Connect wallet" control and **one** injected-wallet option. Every request the page made is decoded into plain language:
+`approve` / `increaseAllowance` / `setApprovalForAll` / transfers / Permit2, EIP-2612 and Permit2 permits, Seaport orders,
+SIWE messages (domain, nonce, expiry, chain) and blind hashes. Requests with risky properties become **Confirmed** findings,
+because they were observed, not inferred. The page's own JSON-RPC POSTs are parsed from the blocked request and never sent.
+
+### Report export
+
+Every report can be downloaded or copied as Markdown (YAML front matter, findings with evidence, decoded wallet requests,
+contracts, limitations, and instructions for coding agents). The **Copy for Claude Code / Cursor / Antigravity** buttons wrap
+the same report in a short agent-specific prompt. Evidence stays redacted in the export.
 
 Classifications: **Confirmed** (directly observed), **Likely** (strong evidence, context-dependent), **Heuristic** (code pattern,
 needs review), **Observation** (informational). Risk score is 0–100 (higher = riskier), weighted by severity × confidence on a
@@ -50,11 +70,13 @@ src/lib/scanner/
   safety/fixture-allowlist.ts exact-origin dev escape hatch for local fixtures
   http/inspect.ts             document fetch, http→https upgrade check, static script collection
   browser/inspect.ts          isolated Playwright context; ALL requests intercepted and fulfilled via safe-fetch
-  checks/*.ts                 the six checks
+  checks/*.ts                 the seven checks
+  web3/                       ABI + calldata decoding, wallet-request decoder, chain detection, read-only contract lookups
   findings.ts                 Zod validation, de-duplication, last-resort secret scrubbing
   scoring.ts · redact.ts · limits.ts · orchestrator.ts (stages, progress, in-memory history)
 src/app/                      dashboard, live scan/report, finding detail, API routes
-fixtures/server.mjs           intentionally vulnerable + clean local DApps (synthetic credentials only)
+src/lib/report/markdown.ts    Markdown export and agent prompts (pure; runs in the browser)
+fixtures/server.mjs           intentionally vulnerable + clean local DApps and a mock chain (synthetic credentials and contracts only)
 ```
 
 ## Safety model (Krypty must not become an SSRF tool)
@@ -66,6 +88,7 @@ fixtures/server.mjs           intentionally vulnerable + clean local DApps (synt
 - **Browser:** every request (navigation, subresource, redirect) is intercepted and fulfilled by `safeFetch`; non-GET/HEAD requests, WebSockets, service workers, downloads and popups are blocked. Chromium is launched with a dead proxy so anything that escapes interception (preconnect, DNS prefetch, WebRTC) fails closed.
 - Limits: 60 s per scan, 10 s per request, 3 MB per response (decompressed), 40 assets / 12 MB total, 120 browser requests, 6 concurrent requests, 2 concurrent scans, 10 scans/min per client.
 - No transactions, signatures, form submissions or exploit payloads. Cookies are never sent; Set-Cookie values are dropped before storage.
+- Contract lookups go through the same safe client (one POST per JSON-RPC read, no redirects, 512 KB / 6 s caps, 15 s stage budget, 3 at a time). Endpoints: free public RPC (`KRYPTY_RPC_<chainId>` overrides), Sourcify (`KRYPTY_SOURCIFY_URL`), and Etherscan only with `ETHERSCAN_API_KEY`. The key is never logged or put in reports.
 
 ### Deployment (Vercel / serverless)
 
@@ -82,6 +105,7 @@ fixtures/server.mjs           intentionally vulnerable + clean local DApps (synt
 - History is per-browser (localStorage) plus per-process memory; no database by design. The rate limiter is per-instance.
 - Heuristics can miss obfuscated code and can match unused code paths or bundled libraries — they are labelled accordingly.
 - Static analysis covers served HTML/JS only (no source maps, no authenticated areas, no backend).
+- Wallet flows behind more than one connect click plus one wallet option, forms, or logins are not reached. Contract results apply to the inferred chain only, and public RPC or Sourcify outages make lookups partial (the report says so).
 
 ## Verification
 

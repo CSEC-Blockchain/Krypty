@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { CHECKS, type Asset, type Scan, type ScanContext, type ScanSummary, type Stage, type StageStatus } from "./types";
+import { CHECKS, type Asset, type Web3Report, type Scan, type ScanContext, type ScanSummary, type Stage, type StageStatus } from "./types";
 import { LIMITS } from "./limits";
 import { validateUrl, UnsafeTargetError } from "./safety/url-validate";
 import type { RedirectHop } from "./safety/safe-fetch";
@@ -8,6 +8,9 @@ import { inspectInBrowser, type BrowserResult } from "./browser/inspect";
 import { CHECK_FNS } from "./checks";
 import { normalizeFindings } from "./findings";
 import { scoreFindings } from "./scoring";
+import { decodeWalletCall } from "./web3/decode";
+import { chainName, detectChain } from "./web3/chains";
+import { collectCandidates, defaultTransport, lookupContracts } from "./web3/contracts";
 
 /* ------------------------------------------------------------------ store */
 
@@ -49,6 +52,7 @@ const STAGES: { id: string; label: string }[] = [
   { id: "http", label: "HTTP inspection (headers, redirects, TLS)" },
   { id: "browser", label: "Sandboxed browser inspection" },
   { id: "assets", label: "Collect HTML & JavaScript assets" },
+  { id: "contracts", label: "Read-only contract lookups" },
   { id: "checks", label: "Run security checks" },
   { id: "report", label: "Score & build report" },
 ];
@@ -156,6 +160,30 @@ export async function runScan(scan: Scan, url: URL): Promise<Scan> {
     if (assets.length >= LIMITS.maxAssets) limitations.push(`Asset limit reached (${LIMITS.maxAssets}); remaining assets were not analysed.`);
     end(scan, "assets", "done", `${assets.length} assets · ${(total / 1024).toFixed(1)} KB analysed`);
 
+    // --- Wallet-request decoding and read-only contract lookups
+    begin(scan, "contracts", "Decoding wallet requests");
+    const walletCalls = browser?.walletCalls ?? [];
+    const rpcCalls = browser?.rpcCalls ?? [];
+    const chain = detectChain(walletCalls, rpcCalls);
+    const decodedRequests = walletCalls.map((c) => decodeWalletCall(c, finalUrl.hostname, chain.chainId));
+    const candidates = collectCandidates(decodedRequests, rpcCalls, assets);
+    stage(scan, "contracts").detail = `Looking up ${candidates.length} address(es) on ${chainName(chain.chainId)}`;
+    const lookup = await lookupContracts(candidates, chain.chainId, defaultTransport(signal));
+    const web3: Web3Report = {
+      chainId: chain.chainId,
+      chainName: chainName(chain.chainId),
+      chainReason: chain.reason,
+      interaction: browser?.interaction ?? [],
+      decodedRequests,
+      rpcCalls,
+      contracts: lookup.contracts,
+      contractLookup: lookup.status,
+      notes: lookup.notes,
+    };
+    limitations.push(...lookup.notes.filter((n) => !n.startsWith("No contract addresses")));
+    end(scan, "contracts", lookup.status === "skipped" ? "skipped" : "done", `${decodedRequests.length} wallet request(s) decoded · ${lookup.contracts.length} contract(s) checked on ${web3.chainName}`);
+    scan.web3 = web3;
+
     const ctx: ScanContext = {
       target: url,
       finalUrl,
@@ -166,6 +194,7 @@ export async function runScan(scan: Scan, url: URL): Promise<Scan> {
       requests: browser?.requests ?? [],
       wallet: { probeInstalled: !!browser, calls: browser?.walletCalls ?? [] },
       browserUsed: !!browser,
+      web3,
     };
 
     // --- Checks
@@ -189,6 +218,8 @@ export async function runScan(scan: Scan, url: URL): Promise<Scan> {
     begin(scan, "report");
     scan.risk = scoreFindings(scan.findings);
     if (!browser) limitations.push("Wallet runtime probing requires the browser stage.");
+    if (browser) limitations.push("To reach the wallet flow Krypty clicks at most one \"Connect wallet\" button and one wallet option. It answers with a synthetic account (0x4b72…0000, never a real wallet) and rejects every signature and transaction request. Flows behind further clicks, forms or logins are not exercised.");
+    if (web3.contracts.length) limitations.push(`Contract facts were read on ${web3.chainName} (${web3.chainReason}). If the DApp runs on another network, contract results may not apply.`);
     limitations.push("Passive scan: no payloads, form submissions, transactions or signatures were executed. Backend behaviour is not assessed.");
     scan.metadata = {
       targetHost: url.host,
